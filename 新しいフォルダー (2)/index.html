@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ほへり — Scratchボイス同期プレイヤー</title>
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#101019;color:#f6f4ff;font-family:system-ui,"Yu Gothic UI",Meiryo,sans-serif;padding:24px}
+main{max-width:760px;margin:auto}
+h1{font-size:clamp(24px,4vw,36px);margin:0 0 8px}
+.sub{color:#bcb7d1;margin:0 0 22px}
+.panel{background:#1c1a2b;border:1px solid #39334f;border-radius:18px;padding:20px;margin:14px 0}
+button{border:0;border-radius:12px;padding:13px 18px;font-weight:700;font-size:15px;cursor:pointer;background:#9e7bff;color:#120d20;margin:4px}
+button.secondary{background:#39334f;color:white}
+button:disabled{opacity:.45;cursor:default}
+#status{color:#c9c1ea;margin:10px 3px;min-height:1.5em}
+#progress{width:100%;height:9px;background:#37324b;border-radius:20px;overflow:hidden}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#9e7bff,#ff74b8)}
+#clock{font-variant-numeric:tabular-nums;color:#d9d4ed;margin-top:9px}
+#caption{font-size:clamp(20px,3.5vw,28px);font-weight:800;line-height:1.5;min-height:3em;display:flex;align-items:center;justify-content:center;text-align:center;padding:16px 8px}
+.small{font-size:13px;color:#bbb5d0;line-height:1.7}
+.legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.tag{background:#302b43;border-radius:999px;padding:5px 10px;font-size:12px;color:#d9d1f4}
+a{color:#cbb8ff}
+</style>
+</head>
+<body>
+<main>
+  <h1>ほへり — ボーカル同期プレイヤー</h1>
+  <p class="sub">参考曲の拍・小節感に合わせたScratch女性ボイス読み上げ版</p>
+  <section class="panel">
+    <div class="small">1. 同じフォルダに「ほへり_セリフ同期_伴奏.mp3」を置いてください。<br>2. 「ボイスを準備」を押してScratch音声を読み込みます。<br>3. 準備ができたら「再生」で伴奏とセリフが同期します。</div>
+    <div style="margin-top:14px">
+      <button id="prepare">ボイスを準備</button>
+      <button id="play" disabled>再生</button>
+      <button id="stop" class="secondary" disabled>停止</button>
+    </div>
+    <div id="status">未準備 — インターネット接続が必要です。</div>
+    <div id="progress"><div id="bar"></div></div>
+    <div id="clock">00:00 / 03:02</div>
+    <div id="caption">ここに歌詞が表示されます</div>
+    <audio id="backing" src="ほへり_セリフ同期_伴奏.mp3" preload="auto"></audio>
+    <div class="legend">
+      <span class="tag">2:20 ボイスだけのソロ</span>
+      <span class="tag">2:23 伴奏ビルドアップ開始</span>
+      <span class="tag">2:30 ラスサビ＋強化エフェクト</span>
+    </div>
+  </section>
+  <section class="panel small">
+    <b>音声について</b><br>
+    セリフは指定のScratch日本語女性音声を使い、歌詞ごとに分割して再生します。これは同期試聴用HTMLで、ボイスを焼き込んだ単体MP3ではありません。Scratch側の合成サービスに接続できない場合、そのセリフは再生されません。
+  </section>
+</main>
+<script>
+const lines = [{"t": 0.0, "text": "満点なアニメも秀才なほへりもございません"}, {"t": 4.68, "text": "有害なねこも見え透いた同情も聞きたくはないな"}, {"t": 9.35, "text": "壮観な表彰も平凡な真っ当もございません"}, {"t": 14.03, "text": "暗転な将来もごうまんな快晴も見たくはないな"}, {"t": 18.7, "text": "はいはい うつむいちゃって ほわほわほわあ ホヘホヘリ"}, {"t": 22.0, "text": "彷徨さまよって"}, {"t": 23.56, "text": "正答 失っちゃって うぇうぇお"}, {"t": 26.68, "text": "だって！笑いは満たされない！"}, {"t": 31.36, "text": "愛を頂戴"}, {"t": 34.48, "text": "顔面崩壊ほっへっへっへ変顔晒らせ"}, {"t": 39.16, "text": "全然わかんない ばってん喰らい尽くせ"}, {"t": 43.84, "text": "ハッピーハロウィンうっえっえっお踊り舞え"}, {"t": 48.52, "text": "正解なんてバイバイていしょうほへほへへ ほわーー！"}, {"t": 56.31, "text": "満点な変顔も優秀な成功もございません"}, {"t": 61.0, "text": "後悔な人生も停滞の殺到も見たくはないな"}, {"t": 65.68, "text": "毎回 つまずいちゃって うぇうぇお ほわほわあ"}, {"t": 69.5, "text": "かじかんで"}, {"t": 71.06, "text": "正答 無くなっちゃって ほへほへへー"}, {"t": 74.18, "text": "待って！居場所も見当たらない？"}, {"t": 77.3, "text": "誰か助けて"}, {"t": 105.0, "text": "感情熱唱えっえっえっえ声枯らせ"}, {"t": 111.23, "text": "断然止まんない アニメ笑い倒せ"}, {"t": 117.47, "text": "心臓血漿んっんっんっんほへり舞え"}, {"t": 123.7, "text": "正解なんて無い無い提唱うぇうぇお ほわー！"}, {"t": 140.0, "text": "アニメ頂戴"}, {"t": 150.0, "text": "顔面崩壊ほっへっへっへうた歌え"}, {"t": 153.12, "text": "全然染まんない 笑貫き通せ"}, {"t": 156.23, "text": "心境全焼落下ッカッカ這い上がれ"}, {"t": 159.35, "text": "正解なんて曖昧立証だダダダダ"}, {"t": 162.47, "text": "作品熱唱メッタッタッタ出しさらせ"}, {"t": 165.58, "text": "全然わかんない ばってん喰らい尽くせ"}, {"t": 168.7, "text": "心臓血漿ラッタッタッタ踊り舞え"}, {"t": 171.82, "text": "正解なんてバイバイ推奨だダダダダ"}, {"t": 174.93, "text": "正解なんて無い無い提唱だダダダダ"}, {"t": 178.05, "text": "ほへへへへへ ほわあ！"}];
+const baseURL = "https://synthesis-service.scratch.mit.edu/synth?locale=ja-JP&gender=female&text=";
+const backing = document.getElementById("backing");
+const prepBtn = document.getElementById("prepare");
+const playBtn = document.getElementById("play");
+const stopBtn = document.getElementById("stop");
+const statusEl = document.getElementById("status");
+const barEl = document.getElementById("bar");
+const clockEl = document.getElementById("clock");
+const captionEl = document.getElementById("caption");
+let clips = [];
+let readyCount = 0;
+let failedCount = 0;
+let timer = null;
+let played = new Set();
+let isPreparing = false;
+
+function timeLabel(s){
+  const m=Math.floor(s/60), sec=Math.floor(s%60);
+  return String(m).padStart(2,"0")+":"+String(sec).padStart(2,"0");
+}
+function loadClip(item){
+  if(item.audio || item.loading) return Promise.resolve();
+  item.loading=true;
+  return new Promise(resolve=>{
+    const a=new Audio();
+    a.preload="auto";
+    a.crossOrigin="anonymous";
+    a.src=baseURL+encodeURIComponent(item.text);
+    item.audio=a;
+    let finished=false;
+    const done=(ok)=>{
+      if(finished)return;
+      finished=true;
+      item.loading=false;
+      item.ready=ok;
+      if(ok) readyCount++; else failedCount++;
+      statusEl.textContent=`ボイス読み込み ${readyCount}/${lines.length}（失敗 ${failedCount}）`;
+      barEl.style.width=((readyCount+failedCount)/lines.length*100)+"%";
+      resolve();
+    };
+    a.addEventListener("canplay",()=>done(true),{once:true});
+    a.addEventListener("error",()=>done(false),{once:true});
+    a.load();
+    setTimeout(()=>{ if(a.readyState>=2) done(true); else if(!finished) done(false); },20000);
+  });
+}
+async function prepareAll(){
+  if(isPreparing)return;
+  isPreparing=true;
+  prepBtn.disabled=true;
+  statusEl.textContent="Scratch音声を読み込み中…";
+  // Small batches avoid sending every request simultaneously.
+  for(let i=0;i<lines.length;i+=4){
+    await Promise.all(lines.slice(i,i+4).map(loadClip));
+  }
+  isPreparing=false;
+  playBtn.disabled=(readyCount===0);
+  prepBtn.disabled=false;
+  statusEl.textContent=`準備完了：${readyCount}/${lines.length} クリップ。${failedCount ? "一部取得できなかったセリフがあります。" : "再生できます。"}`;
+}
+function stopAll(){
+  if(timer){clearInterval(timer);timer=null;}
+  backing.pause();
+  backing.currentTime=0;
+  clips.forEach(a=>{if(a){a.pause();try{a.currentTime=0}catch(e){}}});
+  played.clear();
+  barEl.style.width="0%";
+  clockEl.textContent="00:00 / 03:02";
+  captionEl.textContent="停止中";
+  stopBtn.disabled=true;
+  playBtn.disabled=(readyCount===0);
+}
+function startPlayback(){
+  if(readyCount===0)return;
+  stopAll();
+  playBtn.disabled=true;
+  stopBtn.disabled=false;
+  backing.currentTime=0;
+  backing.play().catch(e=>statusEl.textContent="伴奏を再生できません。MP3とHTMLを同じフォルダに置いてください。");
+  timer=setInterval(()=>{
+    const t=backing.currentTime;
+    barEl.style.width=Math.min(100,t/182.27*100)+"%";
+    clockEl.textContent=timeLabel(t)+" / 03:02";
+    for(let i=0;i<lines.length;i++){
+      const item=lines[i];
+      if(!played.has(i) && t>=item.t){
+        played.add(i);
+        if(item.audio && item.ready){
+          item.audio.currentTime=0;
+          item.audio.playbackRate=(item.t>=150 ? 1.18 : 1.08);
+          item.audio.volume=0.92;
+          item.audio.play().catch(()=>{});
+          captionEl.textContent=item.text;
+        } else {
+          statusEl.textContent="一部のセリフ音声が未取得のためスキップしました。";
+        }
+      }
+    }
+    if(backing.ended || t>=182.2){
+      if(timer){clearInterval(timer);timer=null;}
+      stopBtn.disabled=true;
+      playBtn.disabled=false;
+      statusEl.textContent="再生終了";
+    }
+  },25);
+  statusEl.textContent="再生中 — 2:20でボイスソロ、2:23から伴奏が戻り、2:30でラスサビです。";
+}
+prepBtn.addEventListener("click",prepareAll);
+playBtn.addEventListener("click",startPlayback);
+stopBtn.addEventListener("click",stopAll);
+backing.addEventListener("error",()=>{statusEl.textContent="伴奏MP3が見つかりません。同じフォルダに置いてください。";});
+</script>
+</body>
+</html>
